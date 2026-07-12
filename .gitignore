@@ -1,0 +1,22 @@
+# Node
+node_modules/
+dist/
+*.local
+
+# Go
+backend/bin/
+backend/tmp/
+
+# Env & secrets
+.env
+.env.*
+!.env.example
+
+# Uploads (dev local storage)
+backend/data/uploads/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.log
