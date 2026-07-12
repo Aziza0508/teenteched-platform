@@ -18,6 +18,15 @@ type H struct {
 
 func New(a *app.App) *H { return &H{App: a} }
 
+// Country — общий DTO страны (id отдаётся строкой, контракт types.ts).
+type Country struct {
+	ID        string `json:"id"`
+	Code      string `json:"code"`
+	Name      string `json:"name"`
+	FlagEmoji string `json:"flagEmoji"`
+	FlagURL   string `json:"flagUrl"`
+}
+
 // UserDTO — публичное представление пользователя (без пароля).
 type UserDTO struct {
 	ID          string    `json:"id"`
