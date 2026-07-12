@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { api } from '../api'
 import type { Contact, Conversation, Role } from '../api/types'
 import { ROLE_TITLES, useAuthStore } from '../stores/auth'
@@ -216,6 +216,11 @@ async function loadPage() {
 }
 
 onMounted(loadPage)
+
+onUnmounted(() => {
+  // сбрасываем активный диалог, чтобы входящие вне страницы чата считались непрочитанными
+  chat.activeId = null
+})
 </script>
 
 <template>

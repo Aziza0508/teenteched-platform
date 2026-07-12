@@ -266,6 +266,28 @@ func (h *H) UpdateUser(c echo.Context) error {
 	if err != nil {
 		return httpx.Err(c, http.StatusInternalServerError, "не удалось обновить пользователя")
 	}
+
+	// Пользователь перестал быть действующим ментором (сменил роль или деактивирован) —
+	// убираем висячие связи, иначе фолбэки назначат «ментором» не-ментора.
+	wasActingMentor := target.Role == httpx.RoleMentor && target.IsActive
+	if wasActingMentor && (u.Role != httpx.RoleMentor || !u.IsActive) {
+		if _, err := h.App.Pool.Exec(ctx,
+			`DELETE FROM mentor_assignments WHERE mentor_id=$1`, id); err != nil {
+			return httpx.Err(c, http.StatusInternalServerError, "не удалось снять назначения ментора")
+		}
+		if _, err := h.App.Pool.Exec(ctx,
+			`UPDATE roadmaps SET mentor_id=NULL WHERE mentor_id=$1`, id); err != nil {
+			return httpx.Err(c, http.StatusInternalServerError, "не удалось обновить roadmap студентов")
+		}
+	}
+	// Роль сменилась со студента на другую — назначение ментора больше не имеет смысла.
+	if target.Role == httpx.RoleApplicant && u.Role != httpx.RoleApplicant {
+		if _, err := h.App.Pool.Exec(ctx,
+			`DELETE FROM mentor_assignments WHERE applicant_id=$1`, id); err != nil {
+			return httpx.Err(c, http.StatusInternalServerError, "не удалось снять назначение ментора")
+		}
+	}
+
 	return c.JSON(http.StatusOK, u)
 }
 

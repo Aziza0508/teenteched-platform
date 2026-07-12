@@ -13,6 +13,7 @@ import (
 
 	"github.com/gorilla/websocket"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/labstack/echo/v4"
 )
 
@@ -48,6 +49,9 @@ type ConversationDTO struct {
 const senderNameExpr = `trim(u.first_name || ' ' || u.last_name)`
 
 func (h *H) isConversationMember(ctx context.Context, convID, userID string) (bool, error) {
+	if !validUUID(convID) {
+		return false, nil // кривой id — заведомо не участник, а не 500 от постгреса (22P02)
+	}
 	var ok bool
 	err := h.App.Pool.QueryRow(ctx,
 		`SELECT EXISTS(SELECT 1 FROM conversation_members WHERE conversation_id=$1 AND user_id=$2)`,
@@ -282,16 +286,42 @@ func (h *H) CreateConversation(c echo.Context) error {
 		return httpx.Err(c, http.StatusBadRequest, "некоторые участники не найдены")
 	}
 
-	// direct: если диалог с тем же составом уже есть — возвращаем его.
+	// Не-staff может звать в чат только свои контакты (модель ListContacts):
+	// applicant — своих менторов и staff; mentor — своих студентов, менторов и staff.
+	// Участники при этом должны быть активны.
+	role := httpx.Role(c)
+	if !httpx.IsStaff(role) {
+		sql := `SELECT count(*) FROM users WHERE is_active AND id = ANY($2::uuid[])`
+		if role == httpx.RoleApplicant {
+			sql += ` AND (role IN ('admin','super_admin')
+				OR id IN (SELECT mentor_id FROM mentor_assignments WHERE applicant_id=$1))`
+		} else { // mentor
+			sql += ` AND (role IN ('admin','super_admin','mentor')
+				OR id IN (SELECT applicant_id FROM mentor_assignments WHERE mentor_id=$1))`
+		}
+		var allowed int
+		if err := h.App.Pool.QueryRow(ctx, sql, uid, others).Scan(&allowed); err != nil {
+			return httpx.Err(c, http.StatusInternalServerError, "не удалось проверить участников")
+		}
+		if allowed != len(others) {
+			return httpx.Err(c, http.StatusForbidden, "нельзя начать чат с этим пользователем")
+		}
+	}
+
+	// direct: ключ из отсортированной пары участников (формат как в миграции 002);
+	// если диалог с тем же составом уже есть — возвращаем его.
+	var directKey *string
 	if req.Type == "direct" {
+		a, b := strings.ToLower(uid), strings.ToLower(others[0])
+		if b < a {
+			a, b = b, a
+		}
+		k := a + ":" + b
+		directKey = &k
+
 		var existingID string
 		err := h.App.Pool.QueryRow(ctx,
-			`SELECT c.id FROM conversations c
-			 WHERE c.type='direct'
-			   AND EXISTS (SELECT 1 FROM conversation_members m1 WHERE m1.conversation_id=c.id AND m1.user_id=$1)
-			   AND EXISTS (SELECT 1 FROM conversation_members m2 WHERE m2.conversation_id=c.id AND m2.user_id=$2)
-			   AND (SELECT count(*) FROM conversation_members m3 WHERE m3.conversation_id=c.id)=2
-			 LIMIT 1`, uid, others[0]).Scan(&existingID)
+			`SELECT id FROM conversations WHERE direct_key=$1`, k).Scan(&existingID)
 		if err == nil {
 			dto, derr := h.getConversationDTO(ctx, uid, existingID)
 			if derr != nil {
@@ -312,8 +342,20 @@ func (h *H) CreateConversation(c echo.Context) error {
 
 	var convID string
 	if err := tx.QueryRow(ctx,
-		`INSERT INTO conversations (type, title, created_by) VALUES ($1,$2,$3) RETURNING id`,
-		req.Type, title, uid).Scan(&convID); err != nil {
+		`INSERT INTO conversations (type, title, created_by, direct_key) VALUES ($1,$2,$3,$4) RETURNING id`,
+		req.Type, title, uid, directKey).Scan(&convID); err != nil {
+		// Гонка: параллельный запрос уже создал такой же direct-диалог — возвращаем его.
+		var pgErr *pgconn.PgError
+		if directKey != nil && errors.As(err, &pgErr) && pgErr.Code == "23505" { // unique_violation
+			var existingID string
+			if err := h.App.Pool.QueryRow(ctx,
+				`SELECT id FROM conversations WHERE direct_key=$1`, *directKey).Scan(&existingID); err == nil {
+				if dto, derr := h.getConversationDTO(ctx, uid, existingID); derr == nil {
+					return c.JSON(http.StatusOK, dto)
+				}
+			}
+			return httpx.Err(c, http.StatusInternalServerError, "не удалось загрузить диалог")
+		}
 		return httpx.Err(c, http.StatusInternalServerError, "не удалось создать диалог")
 	}
 	// last_read_at = now() по умолчанию для всех участников.
@@ -451,6 +493,9 @@ func (h *H) MarkRead(c echo.Context) error {
 	ctx := c.Request().Context()
 	uid := httpx.UserID(c)
 	convID := c.Param("id")
+	if !validUUID(convID) {
+		return httpx.Err(c, http.StatusForbidden, "нет доступа к диалогу")
+	}
 
 	tag, err := h.App.Pool.Exec(ctx,
 		`UPDATE conversation_members SET last_read_at=now()

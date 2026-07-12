@@ -212,6 +212,13 @@ func (h *H) GetRoadmap(c echo.Context) error {
 		return httpx.Err(c, http.StatusInternalServerError, "ошибка чтения этапов")
 	}
 
+	// Студенту внутренние (координаторские) задачи не показываем;
+	// прогресс roadmap'а при этом считается по всем задачам.
+	audienceFilter := ``
+	if httpx.Role(c) == httpx.RoleApplicant {
+		audienceFilter = ` AND t.audience = 'applicant'`
+	}
+
 	// Задачи всего roadmap'а одним запросом.
 	tasks := make([]Task, 0)
 	taskIdx := map[string]int{} // id задачи → индекс в tasks
@@ -223,7 +230,7 @@ func (h *H) GetRoadmap(c echo.Context) error {
 		 FROM tasks t
 		 JOIN stages s ON s.id = t.stage_id
 		 LEFT JOIN users u ON u.id = t.assignee_id
-		 WHERE t.roadmap_id = $1
+		 WHERE t.roadmap_id = $1`+audienceFilter+`
 		 ORDER BY t.position, t.created_at`, rm.ID)
 	if err != nil {
 		return httpx.Err(c, http.StatusInternalServerError, "ошибка базы данных")
@@ -249,7 +256,7 @@ func (h *H) GetRoadmap(c echo.Context) error {
 		`SELECT st.id, st.task_id, st.title, st.is_done, st.position
 		 FROM subtasks st
 		 JOIN tasks t ON t.id = st.task_id
-		 WHERE t.roadmap_id = $1
+		 WHERE t.roadmap_id = $1`+audienceFilter+`
 		 ORDER BY st.position`, rm.ID)
 	if err != nil {
 		return httpx.Err(c, http.StatusInternalServerError, "ошибка базы данных")

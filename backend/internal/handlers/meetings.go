@@ -212,10 +212,12 @@ func (h *H) CreateMeeting(c echo.Context) error {
 			return httpx.Err(c, http.StatusForbidden, "можно создавать встречи только со своими студентами")
 		}
 	} else {
-		// staff: ментор студента из назначений, если его нет — сам создатель.
+		// staff: действующий ментор студента из назначений, если его нет — сам создатель.
 		err := h.App.Pool.QueryRow(ctx,
-			`SELECT mentor_id FROM mentor_assignments WHERE applicant_id=$1
-			 ORDER BY created_at DESC LIMIT 1`, in.ApplicantID).Scan(&mentorID)
+			`SELECT ma.mentor_id FROM mentor_assignments ma
+			 JOIN users u ON u.id = ma.mentor_id AND u.role='mentor' AND u.is_active
+			 WHERE ma.applicant_id=$1
+			 ORDER BY ma.created_at DESC LIMIT 1`, in.ApplicantID).Scan(&mentorID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			mentorID = uid
 		} else if err != nil {

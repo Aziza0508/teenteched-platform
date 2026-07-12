@@ -12,6 +12,7 @@ import EmptyState from '../../components/ui/EmptyState.vue'
 import RoadmapCard from '../../components/roadmap/RoadmapCard.vue'
 import RoadmapTimeline from '../../components/roadmap/RoadmapTimeline.vue'
 import StageDetail from '../../components/roadmap/StageDetail.vue'
+import TaskModal from '../../components/roadmap/TaskModal.vue'
 import TaskRow from '../../components/roadmap/TaskRow.vue'
 import { fmtDateTime, fmtSize } from '../../utils/format'
 
@@ -177,6 +178,26 @@ async function refreshDetail() {
   }
 }
 
+// --- Модалка деталей задачи ---
+const selectedTask = ref<Task | null>(null)
+const taskModalOpen = ref(false)
+
+function openTask(t: Task) {
+  selectedTask.value = t
+  taskModalOpen.value = true
+}
+
+// Тихо перезагружаем задачи и roadmap после изменений в модалке.
+async function onTaskUpdated() {
+  if (!roadmap.value) return
+  try {
+    tasks.value = await api.tasks({ roadmapId: roadmap.value.id })
+  } catch {
+    // фоновое обновление — ошибку не показываем
+  }
+  await refreshDetail()
+}
+
 // --- Учётные данные: показ пароля ---
 const revealed = ref<Record<string, string>>({})
 const revealingId = ref<string | null>(null)
@@ -278,7 +299,7 @@ async function toggleReveal(c: Credential) {
           :selected-id="selectedStageId"
           @select="onSelectStage"
         />
-        <StageDetail :stage="selectedStage" @task-click="toggleTask" />
+        <StageDetail :stage="selectedStage" @task-click="openTask" />
       </RoadmapCard>
       <div v-else class="mb-6 rounded-card border border-line bg-panel">
         <EmptyState
@@ -323,7 +344,7 @@ async function toggleReveal(c: Credential) {
                 :key="t.id"
                 :task="t"
                 @toggle="toggleTask(t)"
-                @open="toggleTask(t)"
+                @open="openTask(t)"
               />
             </div>
           </div>
@@ -461,5 +482,8 @@ async function toggleReveal(c: Credential) {
         </div>
       </div>
     </template>
+
+    <!-- Модалка задачи -->
+    <TaskModal v-model:open="taskModalOpen" :task="selectedTask" :can-edit="true" @updated="onTaskUpdated" />
   </div>
 </template>

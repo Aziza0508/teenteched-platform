@@ -81,6 +81,9 @@ func (h *H) ListAttachments(c echo.Context) error {
 	if ownerID == "" {
 		ownerID = uid
 	}
+	if !validUUID(ownerID) {
+		return httpx.Err(c, http.StatusBadRequest, "некорректный идентификатор")
+	}
 	ok, err := h.canAccessApplicant(ctx, uid, role, ownerID)
 	if err != nil {
 		return httpx.Err(c, http.StatusInternalServerError, "не удалось проверить доступ")
@@ -254,7 +257,7 @@ func (h *H) createAttachmentLink(c echo.Context) error {
 // notifyAttachment: чужая загрузка → владельцу; студент сам загрузил → его менторам.
 func (h *H) notifyAttachment(ctx context.Context, uploaderID, uploaderRole, ownerID string, att AttachmentDTO) {
 	if uploaderID != ownerID {
-		h.Notify(ctx, []string{ownerID}, "info", "Новый документ", att.Title, "/documents")
+		h.Notify(ctx, []string{ownerID}, "info", "Новый документ", att.Title, "/attachments")
 		return
 	}
 	if uploaderRole != httpx.RoleApplicant {
@@ -282,11 +285,15 @@ func (h *H) notifyAttachment(ctx context.Context, uploaderID, uploaderRole, owne
 func (h *H) DownloadAttachment(c echo.Context) error {
 	ctx := c.Request().Context()
 	uid, role := httpx.UserID(c), httpx.Role(c)
+	id := c.Param("id")
+	if !validUUID(id) {
+		return httpx.Err(c, http.StatusNotFound, "вложение не найдено")
+	}
 
 	var ownerID, kind, title, fileKey, mime string
 	err := h.App.Pool.QueryRow(ctx,
 		`SELECT owner_id, kind, title, file_key, mime_type FROM attachments WHERE id=$1`,
-		c.Param("id")).Scan(&ownerID, &kind, &title, &fileKey, &mime)
+		id).Scan(&ownerID, &kind, &title, &fileKey, &mime)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return httpx.Err(c, http.StatusNotFound, "документ не найден")
 	}
@@ -324,6 +331,9 @@ func (h *H) DeleteAttachment(c echo.Context) error {
 	ctx := c.Request().Context()
 	uid, role := httpx.UserID(c), httpx.Role(c)
 	id := c.Param("id")
+	if !validUUID(id) {
+		return httpx.Err(c, http.StatusNotFound, "вложение не найдено")
+	}
 
 	var ownerID, kind, fileKey string
 	var uploadedBy *string

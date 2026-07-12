@@ -52,6 +52,10 @@ export const useAuthStore = defineStore('auth', {
       setToken(null)
       this.user = null
       wsDisconnect()
+      // сбрасываем данные других сторов, чтобы после релогина не остался чужой стейт
+      // (динамический импорт — избегаем циклической зависимости auth ↔ chat)
+      void import('./chat').then((m) => m.useChatStore().$reset())
+      void import('./notifications').then((m) => m.useNotificationsStore().$reset())
     },
   },
 })

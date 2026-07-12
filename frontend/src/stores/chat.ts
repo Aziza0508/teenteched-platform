@@ -28,6 +28,10 @@ export const useChatStore = defineStore('chat', {
     async load() {
       this.listen()
       this.conversations = await api.conversations()
+      if (this.activeId && !this.conversations.some((c) => c.id === this.activeId)) {
+        // активный диалог не найден среди загруженных — сбрасываем
+        this.activeId = null
+      }
       this.loaded = true
     },
     async open(id: string) {
@@ -65,7 +69,7 @@ export const useChatStore = defineStore('chat', {
       }
       this.pushMessage(msg)
       if (!mine) {
-        if (this.activeId === msg.conversationId) {
+        if (this.activeId === msg.conversationId && document.visibilityState === 'visible') {
           void api.markRead(msg.conversationId)
         } else {
           conv.unreadCount++

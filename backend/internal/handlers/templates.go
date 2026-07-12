@@ -214,6 +214,9 @@ func (h *H) CreateTemplate(c echo.Context) error {
 // GET /api/templates/:id
 func (h *H) GetTemplate(c echo.Context) error {
 	ctx := c.Request().Context()
+	if !validUUID(c.Param("id")) {
+		return httpx.Err(c, http.StatusNotFound, "шаблон не найден")
+	}
 	d, err := h.tplDetail(ctx, c.Param("id"))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return httpx.Err(c, http.StatusNotFound, "шаблон не найден")
@@ -228,6 +231,9 @@ func (h *H) GetTemplate(c echo.Context) error {
 func (h *H) UpdateTemplate(c echo.Context) error {
 	ctx := c.Request().Context()
 	id := c.Param("id")
+	if !validUUID(id) {
+		return httpx.Err(c, http.StatusNotFound, "шаблон не найден")
+	}
 
 	var req struct {
 		Name        *string `json:"name"`
@@ -287,6 +293,9 @@ func (h *H) UpdateTemplate(c echo.Context) error {
 // DELETE /api/templates/:id — каскадом удаляет этапы/задачи/подзадачи шаблона.
 func (h *H) DeleteTemplate(c echo.Context) error {
 	ctx := c.Request().Context()
+	if !validUUID(c.Param("id")) {
+		return httpx.Err(c, http.StatusNotFound, "шаблон не найден")
+	}
 	tag, err := h.App.Pool.Exec(ctx,
 		`DELETE FROM roadmap_templates WHERE id = $1`, c.Param("id"))
 	if err != nil {
@@ -302,6 +311,9 @@ func (h *H) DeleteTemplate(c echo.Context) error {
 func (h *H) PutTemplateStructure(c echo.Context) error {
 	ctx := c.Request().Context()
 	id := c.Param("id")
+	if !validUUID(id) {
+		return httpx.Err(c, http.StatusNotFound, "шаблон не найден")
+	}
 
 	var req struct {
 		Stages []struct {
@@ -397,6 +409,9 @@ func (h *H) AssignTemplate(c echo.Context) error {
 	ctx := c.Request().Context()
 	uid := httpx.UserID(c)
 	tplID := c.Param("id")
+	if !validUUID(tplID) {
+		return httpx.Err(c, http.StatusNotFound, "шаблон не найден")
+	}
 
 	var req struct {
 		ApplicantID string `json:"applicantId"`
@@ -407,6 +422,12 @@ func (h *H) AssignTemplate(c echo.Context) error {
 	}
 	if req.ApplicantID == "" {
 		return httpx.Err(c, http.StatusBadRequest, "укажите applicantId")
+	}
+	if !validUUID(req.ApplicantID) {
+		return httpx.Err(c, http.StatusBadRequest, "некорректный идентификатор студента")
+	}
+	if req.MentorID != "" && !validUUID(req.MentorID) {
+		return httpx.Err(c, http.StatusBadRequest, "некорректный идентификатор ментора")
 	}
 
 	// Шаблон
@@ -451,10 +472,13 @@ func (h *H) AssignTemplate(c echo.Context) error {
 		}
 		mentorID = &req.MentorID
 	} else {
+		// Берётся только действующий ментор: активный и не сменивший роль.
 		var mid string
 		err = h.App.Pool.QueryRow(ctx,
-			`SELECT mentor_id FROM mentor_assignments WHERE applicant_id = $1
-			 ORDER BY created_at DESC LIMIT 1`, req.ApplicantID).Scan(&mid)
+			`SELECT ma.mentor_id FROM mentor_assignments ma
+			 JOIN users u ON u.id = ma.mentor_id
+			 WHERE ma.applicant_id = $1 AND u.role = 'mentor' AND u.is_active
+			 ORDER BY ma.created_at DESC LIMIT 1`, req.ApplicantID).Scan(&mid)
 		if err == nil {
 			mentorID = &mid
 		} else if !errors.Is(err, pgx.ErrNoRows) {

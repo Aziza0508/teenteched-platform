@@ -55,25 +55,44 @@ async function load(silent = false) {
   }
 }
 
-onMounted(() => load())
+onMounted(() => {
+  void load()
+  // Ментору/staff список плоский по всем студентам — имена студентов нужны для заголовков групп.
+  if (canEdit.value) void loadRoadmaps()
+})
 watch(tab, () => load())
 
-// --- локальный фильтр по названию + группировка по этапам (в порядке прихода) ---
+// --- локальный фильтр по названию + группировка по stageId (в порядке прихода) ---
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase()
   if (!q) return tasks.value
   return tasks.value.filter((t) => t.title.toLowerCase().includes(q))
 })
 
-const groups = computed<Array<{ name: string; items: Task[] }>>(() => {
-  const map = new Map<string, Task[]>()
+// Карта roadmapId → имя студента (для заголовков групп у ментора/staff).
+const applicantByRoadmap = computed(() => {
+  const map = new Map<string, string>()
+  for (const r of roadmaps.value) map.set(r.id, r.applicantName)
+  return map
+})
+
+const groups = computed<Array<{ id: string; name: string; items: Task[] }>>(() => {
+  const map = new Map<string, { id: string; name: string; items: Task[] }>()
   for (const t of filtered.value) {
-    const key = t.stageName || 'Без этапа'
-    const arr = map.get(key)
-    if (arr) arr.push(t)
-    else map.set(key, [t])
+    const g = map.get(t.stageId)
+    if (g) {
+      g.items.push(t)
+      continue
+    }
+    // Одноимённые этапы разных студентов — разные группы; ментору показываем, чей этап.
+    let name = t.stageName || 'Без этапа'
+    if (!isApplicant.value) {
+      const applicant = applicantByRoadmap.value.get(t.roadmapId)
+      if (applicant) name = `${name} — ${applicant}`
+    }
+    map.set(t.stageId, { id: t.stageId, name, items: [t] })
   }
-  return Array.from(map, ([name, items]) => ({ name, items }))
+  return Array.from(map.values())
 })
 
 function taskPlural(n: number): string {
@@ -132,19 +151,23 @@ const createForm = reactive({
   audience: 'applicant',
 })
 
+// Загружается один раз: нужна и модалке создания, и заголовкам групп у ментора/staff.
+async function loadRoadmaps() {
+  if (roadmaps.value.length > 0 || roadmapsLoading.value) return
+  roadmapsLoading.value = true
+  try {
+    roadmaps.value = await api.roadmaps()
+  } catch (e) {
+    createError.value = errMessage(e, 'Не удалось загрузить список roadmap')
+  } finally {
+    roadmapsLoading.value = false
+  }
+}
+
 async function openCreate() {
   createError.value = ''
   createOpen.value = true
-  if (roadmaps.value.length === 0 && !roadmapsLoading.value) {
-    roadmapsLoading.value = true
-    try {
-      roadmaps.value = await api.roadmaps()
-    } catch (e) {
-      createError.value = errMessage(e, 'Не удалось загрузить список roadmap')
-    } finally {
-      roadmapsLoading.value = false
-    }
-  }
+  await loadRoadmaps()
 }
 
 watch(
@@ -278,7 +301,7 @@ async function submitCreate() {
       </div>
 
       <!-- Группы по этапам -->
-      <section v-for="g in groups" :key="g.name" class="fade-in mb-5 last:mb-0">
+      <section v-for="g in groups" :key="g.id" class="fade-in mb-5 last:mb-0">
         <div class="mb-3 flex items-center gap-3">
           <span class="h-5 w-1 flex-none rounded-[4px] bg-accent" />
           <b class="font-display text-base font-extrabold">{{ g.name }}</b>

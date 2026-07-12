@@ -29,6 +29,7 @@ services:
     build: ./backend
     environment:
       PORT: "8080"
+      TZ: Asia/Almaty
       DATABASE_URL: postgres://teenteched:teenteched@postgres:5432/teenteched?sslmode=disable
       REDIS_ADDR: redis:6379
       JWT_SECRET: dev-jwt-secret-change-me

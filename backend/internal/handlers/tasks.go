@@ -78,6 +78,7 @@ func taskIsBadID(err error) bool {
 
 // taskPermInfo — данные для проверки прав на задачу.
 type taskPermInfo struct {
+	roadmapID   string
 	applicantID string
 	assigneeID  *string
 	isMentor    bool // viewer назначен ментором владельца roadmap'а
@@ -96,12 +97,12 @@ func (p taskPermInfo) isAssignee(uid string) bool {
 func (h *H) taskPerm(ctx context.Context, taskID, viewerID string) (taskPermInfo, error) {
 	var p taskPermInfo
 	err := h.App.Pool.QueryRow(ctx, `
-		SELECT r.applicant_id, t.assignee_id,
+		SELECT t.roadmap_id, r.applicant_id, t.assignee_id,
 		       EXISTS(SELECT 1 FROM mentor_assignments ma
 		              WHERE ma.mentor_id=$2 AND ma.applicant_id=r.applicant_id)
 		FROM tasks t JOIN roadmaps r ON r.id=t.roadmap_id
 		WHERE t.id=$1`, taskID, viewerID).
-		Scan(&p.applicantID, &p.assigneeID, &p.isMentor)
+		Scan(&p.roadmapID, &p.applicantID, &p.assigneeID, &p.isMentor)
 	return p, err
 }
 
@@ -153,17 +154,24 @@ func (h *H) subtaskByID(ctx context.Context, id string) (SubtaskDTO, error) {
 	return s, err
 }
 
-func (h *H) taskAssigneeExists(ctx context.Context, id string) (bool, error) {
-	var ok bool
-	err := h.App.Pool.QueryRow(ctx,
-		`SELECT EXISTS(SELECT 1 FROM users WHERE id=$1)`, id).Scan(&ok)
-	if err != nil {
-		if taskIsBadID(err) {
-			return false, nil
-		}
-		return false, err
+// taskAssigneeAllowed: исполнитель относится к роадмапу — владелец (applicant),
+// ментор роадмапа, ментор владельца из mentor_assignments либо admin/super_admin.
+func (h *H) taskAssigneeAllowed(ctx context.Context, roadmapID, assigneeID string) (bool, error) {
+	if !validUUID(assigneeID) {
+		return false, nil
 	}
-	return ok, nil
+	var ok bool
+	err := h.App.Pool.QueryRow(ctx, `
+		SELECT EXISTS(
+			SELECT 1 FROM roadmaps r
+			WHERE r.id=$1 AND (
+				r.applicant_id=$2 OR r.mentor_id=$2
+				OR EXISTS(SELECT 1 FROM mentor_assignments ma
+				          WHERE ma.mentor_id=$2 AND ma.applicant_id=r.applicant_id)
+				OR EXISTS(SELECT 1 FROM users u
+				          WHERE u.id=$2 AND u.role IN ('admin','super_admin'))))`,
+		roadmapID, assigneeID).Scan(&ok)
+	return ok, err
 }
 
 // GET /api/tasks?roadmapId=&audience=&assignee=me
@@ -320,12 +328,12 @@ func (h *H) CreateTask(c echo.Context) error {
 			assigneeID = uid
 		}
 	default:
-		exists, err := h.taskAssigneeExists(ctx, assigneeID)
+		allowed, err := h.taskAssigneeAllowed(ctx, roadmapID, assigneeID)
 		if err != nil {
 			return httpx.Err(c, http.StatusInternalServerError, "ошибка проверки исполнителя")
 		}
-		if !exists {
-			return httpx.Err(c, http.StatusBadRequest, "исполнитель не найден")
+		if !allowed {
+			return httpx.Err(c, http.StatusBadRequest, "исполнитель не относится к этому roadmap")
 		}
 	}
 
@@ -428,12 +436,12 @@ func (h *H) UpdateTask(c echo.Context) error {
 			if err := json.Unmarshal(raw, &v); err != nil || v == "" {
 				return httpx.Err(c, http.StatusBadRequest, "некорректный assigneeId")
 			}
-			exists, err := h.taskAssigneeExists(ctx, v)
+			allowed, err := h.taskAssigneeAllowed(ctx, p.roadmapID, v)
 			if err != nil {
 				return httpx.Err(c, http.StatusInternalServerError, "ошибка проверки исполнителя")
 			}
-			if !exists {
-				return httpx.Err(c, http.StatusBadRequest, "исполнитель не найден")
+			if !allowed {
+				return httpx.Err(c, http.StatusBadRequest, "исполнитель не относится к этому roadmap")
 			}
 			add("assignee_id", v)
 		}

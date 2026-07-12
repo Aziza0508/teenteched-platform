@@ -313,6 +313,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool, credSecret string, store stora
 	putFile("seed/essay-v2.pdf", pdfStub("Мотивационное эссе v2"))
 	putFile("seed/passport.pdf", pdfStub("Паспорт"))
 	putFile("seed/transcript.pdf", pdfStub("Транскрипт оценок"))
+	putFile("seed/symbat-b1.pdf", pdfStub("Сертификат B1 немецкий"))
 
 	newAttachment := func(owner, uploadedBy, kind, title, category, fileKey, url, mime string, size int) {
 		s.exec(`INSERT INTO attachments (owner_id, uploaded_by, kind, title, category, file_key, url, mime_type, size_bytes)
@@ -323,7 +324,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool, credSecret string, store stora
 	newAttachment(tina, tina, "file", "Транскрипт оценок.pdf", "transcript", "seed/transcript.pdf", "", "application/pdf", 86000)
 	newAttachment(tina, mentor, "link", "Требования Tsinghua для иностранцев", "link", "", "https://www.tsinghua.edu.cn/en/Admissions.htm", "", 0)
 	newAttachment(tina, mentor, "link", "Гайд по гранту CSC", "link", "", "https://www.campuschina.org", "", 0)
-	newAttachment(symbat, symbat, "file", "Сертификат B1 немецкий.pdf", "other", "seed/transcript.pdf", "", "application/pdf", 92000)
+	newAttachment(symbat, symbat, "file", "Сертификат B1 немецкий.pdf", "other", "seed/symbat-b1.pdf", "", "application/pdf", 92000)
 
 	// ---------- Учётные данные вузов (pgcrypto) ----------
 	newCred := func(applicant, uni, portal, login, password, notes string) {

@@ -4,6 +4,7 @@ package handlers
 
 import (
 	"context"
+	"regexp"
 	"time"
 
 	"teenteched/backend/internal/app"
@@ -17,6 +18,12 @@ type H struct {
 }
 
 func New(a *app.App) *H { return &H{App: a} }
+
+var uuidRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+
+// validUUID — предварительная проверка формата, чтобы кривой id давал 404,
+// а не 500 от постгреса (22P02).
+func validUUID(s string) bool { return uuidRe.MatchString(s) }
 
 // Country — общий DTO страны (id отдаётся строкой, контракт types.ts).
 type Country struct {
