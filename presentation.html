@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TeenTechEd — внутренняя платформа сопровождения · презентация</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Archivo:wght@600;700;800;900&display=swap');
+
+  :root{
+    --bg:#0A0A0A; --panel:#141414; --panel-2:#1C1C1C; --line:#2A2A2A;
+    --yellow:#FFD400; --yellow-dim:#C9A800;
+    --text:#F5F5F3; --muted:#9A9A94; --muted-2:#6E6E68; --good:#8BD46A;
+    --sans:'Manrope',system-ui,sans-serif; --display:'Archivo','Manrope',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden}
+  ::selection{background:var(--yellow);color:#000}
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+  svg{flex:none}
+
+  /* ---------- КАРКАС ---------- */
+  .deck{position:relative;height:100vh;width:100vw;overflow:hidden}
+  .slide{
+    position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;
+    padding:72px min(8vw,110px) 96px;
+    opacity:0;visibility:hidden;transform:translateX(40px);
+    transition:opacity .45s ease,transform .45s ease,visibility .45s;
+  }
+  .slide.on{opacity:1;visibility:visible;transform:none;z-index:2}
+  .slide.prev{transform:translateX(-40px)}
+  @media (prefers-reduced-motion: reduce){
+    .slide{transition:none;transform:none}
+  }
+
+  /* верх и низ */
+  .hud-top{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;align-items:center;gap:12px;padding:18px min(8vw,110px)}
+  .hud-brand{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:900;font-size:13px;letter-spacing:.08em}
+  .hud-brand .lg{width:26px;height:26px;border-radius:7px;background:var(--yellow);display:grid;place-items:center}
+  .hud-brand span{color:var(--muted-2);font-family:var(--sans);font-weight:600;letter-spacing:.16em;font-size:10px;text-transform:uppercase;margin-left:4px}
+  .progress{position:fixed;top:0;left:0;height:3px;background:var(--yellow);z-index:11;transition:width .3s ease}
+  .hud-bot{position:fixed;bottom:0;left:0;right:0;z-index:10;display:flex;align-items:center;padding:16px min(8vw,110px);gap:14px}
+  .counter{font-family:var(--display);font-weight:800;font-size:13px;color:var(--muted);letter-spacing:.1em}
+  .counter b{color:var(--yellow)}
+  .navs{margin-left:auto;display:flex;gap:8px}
+  .nav-btn{width:44px;height:44px;border-radius:12px;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;transition:.15s}
+  .nav-btn:hover{border-color:var(--yellow);color:var(--yellow)}
+  .nav-btn svg{width:18px;height:18px}
+  .hint{font-size:11px;color:var(--muted-2)}
+
+  /* ---------- ТИПОГРАФИКА СЛАЙДОВ ---------- */
+  .eyebrow{font-family:var(--display);font-size:clamp(11px,1.1vw,14px);letter-spacing:.26em;color:var(--yellow);text-transform:uppercase;margin-bottom:18px}
+  h1{font-family:var(--display);font-weight:900;font-size:clamp(40px,6.2vw,88px);line-height:1.02;letter-spacing:-.01em}
+  h2{font-family:var(--display);font-weight:900;font-size:clamp(30px,4vw,54px);line-height:1.05;margin-bottom:28px}
+  h1 .y,h2 .y{color:var(--yellow)}
+  .lead{font-size:clamp(15px,1.5vw,20px);color:var(--muted);max-width:760px;line-height:1.55;margin-top:20px}
+  .chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:30px}
+  .chip{font-size:clamp(12px,1vw,14px);font-weight:700;padding:9px 18px;border-radius:24px;background:var(--panel);border:1px solid var(--line);color:var(--muted)}
+  .chip.y{background:var(--yellow);color:#000;border-color:var(--yellow)}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:26px}
+  .card .ic{width:44px;height:44px;border-radius:12px;background:rgba(255,212,0,.1);display:grid;place-items:center;margin-bottom:16px}
+  .card .ic svg{width:21px;height:21px;stroke:var(--yellow)}
+  .card b{font-family:var(--display);font-size:clamp(15px,1.4vw,19px);font-weight:800;display:block;margin-bottom:8px}
+  .card p{font-size:clamp(12.5px,1.1vw,15px);color:var(--muted);line-height:1.55}
+  .card .tag{display:inline-block;font-size:11px;font-weight:800;color:var(--yellow);letter-spacing:.14em;text-transform:uppercase;margin-bottom:10px}
+
+  ul.big{list-style:none;display:flex;flex-direction:column;gap:14px;max-width:860px}
+  ul.big li{display:flex;gap:14px;align-items:flex-start;font-size:clamp(14px,1.35vw,19px);line-height:1.5}
+  ul.big li svg{width:20px;height:20px;stroke:var(--yellow);margin-top:3px}
+  ul.big li b{color:var(--yellow)}
+
+  /* ---------- ТАЙМЛАЙН (слайд 4) ---------- */
+  .flow{position:relative;margin:34px 0 6px;padding:6px 0}
+  .flow-line{position:absolute;left:36px;right:36px;top:33px;height:4px;background:var(--line);border-radius:4px}
+  .flow-line i{position:absolute;left:0;top:0;bottom:0;width:34%;background:var(--yellow);border-radius:4px}
+  .stages{display:flex;justify-content:space-between;position:relative;gap:8px}
+  .stage{flex:1;text-align:center}
+  .stage .node{width:58px;height:58px;border-radius:50%;margin:0 auto;display:grid;place-items:center;font-family:var(--display);font-weight:900;font-size:19px;background:var(--panel);border:3px solid var(--line);position:relative;z-index:2}
+  .stage.done .node{background:var(--yellow);border-color:var(--yellow);color:#000}
+  .stage.active .node{background:#000;border-color:var(--yellow);color:var(--yellow);box-shadow:0 0 0 7px rgba(255,212,0,.14)}
+  .stage .lab{font-size:clamp(11px,1.05vw,14px);font-weight:800;margin-top:14px;color:var(--muted)}
+  .stage.done .lab,.stage.active .lab{color:var(--text)}
+  .stage .sub{font-size:11px;color:var(--muted-2);margin-top:3px}
+
+  /* мини-панель документов этапа */
+  .mini-detail{margin-top:26px;border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden;max-width:860px}
+  .mini-detail .mh{padding:13px 20px;background:var(--panel-2);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+  .mini-detail .mh b{font-family:var(--display);font-size:14px}
+  .mini-detail .mh span{font-size:11px;font-weight:800;color:var(--yellow)}
+  .mini-row{display:flex;align-items:center;gap:13px;padding:12px 20px;border-bottom:1px solid var(--line);font-size:13.5px}
+  .mini-row:last-child{border-bottom:none}
+  .mini-row svg{width:16px;height:16px;stroke:var(--yellow)}
+  .mini-row small{color:var(--muted);margin-left:auto;font-size:11.5px}
+
+  /* скрам-строки (слайд 5) */
+  .rrow{display:flex;align-items:center;gap:14px;padding:14px 18px;background:var(--panel);border:1px solid var(--line);border-radius:13px;margin-bottom:10px;max-width:860px}
+  .rrow .tick{width:22px;height:22px;border-radius:6px;border:2px solid var(--muted-2)}
+  .rrow .tick.done{background:var(--yellow);border-color:var(--yellow);position:relative}
+  .rrow .tick.done::after{content:'';position:absolute;left:6px;top:2px;width:5px;height:10px;border:solid #000;border-width:0 2px 2px 0;transform:rotate(45deg)}
+  .rrow b{font-size:14.5px}
+  .rrow small{color:var(--muted);font-size:12px;display:block;margin-top:2px}
+  .pill{font-size:11px;font-weight:800;padding:5px 12px;border-radius:20px;margin-left:auto;white-space:nowrap}
+  .pill.req{background:rgba(255,212,0,.14);color:var(--yellow)}
+  .pill.rec{background:#232323;color:var(--muted)}
+  .pill.done{background:rgba(139,212,106,.14);color:var(--good)}
+
+  /* чат-мок (слайд 7) */
+  .bubbles{display:flex;flex-direction:column;gap:10px;max-width:620px;margin-top:8px}
+  .bub{max-width:82%;padding:12px 16px;border-radius:16px;font-size:14px;line-height:1.5}
+  .bub.them{background:var(--panel-2);border:1px solid var(--line);border-bottom-left-radius:5px;align-self:flex-start}
+  .bub.me{background:var(--yellow);color:#000;border-bottom-right-radius:5px;align-self:flex-end;font-weight:600}
+  .tg-tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:#27A7E7;border:1px solid #1c4a63;background:#0e2430;padding:6px 14px;border-radius:20px}
+  .tg-tag svg{width:13px;height:13px;stroke:#27A7E7}
+
+  /* таблица (слайд 8) */
+  table.map{width:100%;border-collapse:collapse;max-width:1000px}
+  table.map th{font-family:var(--display);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted-2);text-align:left;padding:0 16px 12px}
+  table.map td{background:var(--panel);border-top:1px solid var(--line);padding:13px 16px;font-size:clamp(12.5px,1.15vw,15px);vertical-align:top}
+  table.map tr td:first-child{color:var(--muted);width:44%;border-radius:0}
+  table.map td b{color:var(--yellow)}
+  table.map .arr{width:34px;color:var(--yellow);font-weight:900;text-align:center}
+
+  /* дизайн-свотчи (слайд 9) */
+  .swatches{display:flex;gap:14px;margin:6px 0 22px;flex-wrap:wrap}
+  .sw{width:120px;border-radius:14px;border:1px solid var(--line);overflow:hidden}
+  .sw i{display:block;height:64px}
+  .sw span{display:block;font-size:11px;color:var(--muted);padding:8px 10px;font-family:monospace}
+  .flags{display:flex;gap:12px;margin-top:8px}
+  .flag{width:54px;height:54px;border-radius:50%;background-size:cover;background-position:center;border:2px solid var(--line);filter:saturate(.9)}
+
+  /* фазы (слайд 11) */
+  .phases{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+  .phase{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;position:relative}
+  .phase.now{border-color:var(--yellow);box-shadow:0 0 0 4px rgba(255,212,0,.1)}
+  .phase .n{font-family:var(--display);font-weight:900;font-size:13px;color:var(--yellow);letter-spacing:.12em;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+  .phase .n svg{width:15px;height:15px;stroke:var(--good)}
+  .phase b{font-family:var(--display);font-size:clamp(14px,1.3vw,18px);display:block;margin-bottom:10px}
+  .phase p{font-size:clamp(12px,1vw,13.5px);color:var(--muted);line-height:1.55}
+  .phase .st{position:absolute;top:20px;right:18px;font-size:10px;font-weight:800;letter-spacing:.08em;padding:4px 10px;border-radius:16px;background:rgba(139,212,106,.14);color:var(--good)}
+
+  /* вопросы (слайд 12) */
+  ol.qs{list-style:none;counter-reset:q;display:grid;grid-template-columns:1fr 1fr;gap:12px 18px;max-width:1000px}
+  ol.qs li{counter-increment:q;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;font-size:clamp(12.5px,1.15vw,15px);line-height:1.5;display:flex;gap:14px}
+  ol.qs li::before{content:counter(q);font-family:var(--display);font-weight:900;color:var(--yellow);font-size:19px;line-height:1.2}
+  ol.qs li b{color:var(--text)}
+
+  .note{background:rgba(255,212,0,.06);border:1px solid var(--yellow-dim);border-radius:14px;padding:14px 18px;font-size:clamp(12.5px,1.1vw,14.5px);color:var(--muted);display:flex;gap:12px;max-width:1000px;line-height:1.55}
+  .note svg{width:18px;height:18px;stroke:var(--yellow);margin-top:2px}
+  .note b{color:var(--yellow)}
+
+  .cta-row{display:flex;gap:14px;margin-top:34px;flex-wrap:wrap}
+  .cta{background:var(--yellow);color:#000;font-weight:800;font-size:15px;padding:16px 30px;border-radius:14px;display:inline-flex;align-items:center;gap:10px}
+  .cta.ghost{background:transparent;color:var(--yellow);border:1px solid var(--yellow-dim)}
+  .cta svg{width:17px;height:17px}
+
+  .bignum{position:absolute;right:min(6vw,80px);bottom:60px;font-family:var(--display);font-weight:900;font-size:clamp(120px,20vw,260px);color:#fff;opacity:.028;line-height:1;pointer-events:none;user-select:none}
+
+  @media(max-width:960px){
+    .slide{padding:64px 6vw 96px;overflow-y:auto;justify-content:flex-start;padding-top:84px}
+    .grid4,.grid3,.phases{grid-template-columns:1fr 1fr}
+    .grid2,ol.qs{grid-template-columns:1fr}
+    .stage .node{width:42px;height:42px;font-size:14px}
+  }
+  @media(max-width:600px){
+    .grid4,.grid3,.phases{grid-template-columns:1fr}
+    .hint{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="progress" id="bar"></div>
+<div class="hud-top">
+  <div class="hud-brand">
+    <div class="lg"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#000" stroke-width="2.2"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="M3 8v6l9 5 9-5V8" opacity=".5"/></svg></div>
+    TEENTECHED <span>внутренняя платформа · презентация</span>
+  </div>
+</div>
+
+<div class="deck" id="deck">
+
+  <!-- 1. ТИТУЛ -->
+  <section class="slide">
+    <div class="eyebrow">Клиентский созвон · дизайн-прототип и план</div>
+    <h1>TeenTechEd —<br>внутренняя платформа <span class="y">сопровождения</span></h1>
+    <p class="lead">Рабочее пространство, в котором студент видит свой путь к поступлению, ментор ведёт студентов, а координаторы управляют процессом — в фирменном стиле компании.</p>
+    <div class="chips">
+      <span class="chip y">since 2020</span>
+      <span class="chip">19 стран</span>
+      <span class="chip">гарантия поступления</span>
+      <span class="chip">экспертные менторы</span>
+      <span class="chip">база грантов</span>
+    </div>
+    <div class="bignum">TT</div>
+  </section>
+
+  <!-- 2. ЧТО МЫ ПОНЯЛИ -->
+  <section class="slide">
+    <div class="eyebrow">Постановка задачи</div>
+    <h2>Что мы поняли <span class="y">о задаче</span></h2>
+    <div class="grid2">
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 7 0 0 1 14 0v1"/></svg></div>
+        <b>Кто пользователи</b>
+        <p>Студенты-абитуриенты, их менторы и координаторы (МЗК). Каждому нужен свой экран и свой объём прав — от «вижу свой путь» до «управляю всеми».</p>
+      </div>
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><path d="M9 3 3 6v15l6-3 6 3 6-3V3l-6 3-6-3Z"/><path d="M9 3v15M15 6v15"/></svg></div>
+        <b>Зачем система</b>
+        <p>Путь к поступлению — это месяцы работы: этапы, документы, дедлайны, созвоны. Платформа делает этот путь видимым и управляемым для всех сторон.</p>
+      </div>
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+        <b>Это не лендинг</b>
+        <p>Это внутренний рабочий инструмент: задачи, файлы, доступы, переписка. Ежедневная работа команды и студентов, а не витрина.</p>
+      </div>
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1L12 2Z"/></svg></div>
+        <b>Под ваш бренд</b>
+        <p>Индивидуальный стратегический подход — обещание бренда. Интерфейс поддерживает его: чёрно-жёлтая гамма из вашего дека, флаги стран, персональный roadmap.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. РОЛИ -->
+  <section class="slide">
+    <div class="eyebrow">Модель доступа</div>
+    <h2>Четыре роли <span class="y">в системе</span></h2>
+    <div class="grid4">
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1L12 2Z"/></svg></div>
+        <span class="tag">Super Admin</span>
+        <b>Владелец системы</b>
+        <p>Полный доступ: пользователи, роли, деактивация, метрики по всей компании.</p>
+      </div>
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13A4 4 0 0 1 16 11"/></svg></div>
+        <span class="tag">Admin · МЗК</span>
+        <b>Координатор</b>
+        <p>Ведёт roadmap-шаблоны по странам, назначает менторов на студентов, курирует процесс.</p>
+      </div>
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="M3 8v6l9 5 9-5V8"/></svg></div>
+        <span class="tag">Mentor</span>
+        <b>Ментор</b>
+        <p>Свой список студентов: их задачи, встречи, документы — всё по каждому ученику.</p>
+      </div>
+      <div class="card" style="border-color:var(--yellow-dim)">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 7 0 0 1 14 0v1"/></svg></div>
+        <span class="tag">Applicant</span>
+        <b>Студент — главный фокус</b>
+        <p>Видит свой roadmap, задачи с дедлайнами и приоритетами, вложения и чаты.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. ROADMAP -->
+  <section class="slide">
+    <div class="eyebrow">Ядро продукта · приоритет №1</div>
+    <h2>Roadmap: путь к поступлению <span class="y">одним взглядом</span></h2>
+    <div class="flow">
+      <div class="flow-line"><i></i></div>
+      <div class="stages">
+        <div class="stage done"><div class="node">✓</div><div class="lab">Онбординг</div><div class="sub">готово</div></div>
+        <div class="stage active"><div class="node">2</div><div class="lab">Pre-Admission</div><div class="sub">сейчас</div></div>
+        <div class="stage"><div class="node">3</div><div class="lab">Admission</div><div class="sub">скоро</div></div>
+        <div class="stage"><div class="node">4</div><div class="lab">Post-Admission</div></div>
+        <div class="stage"><div class="node">5</div><div class="lab">Off-boarding</div></div>
+      </div>
+    </div>
+    <div class="mini-detail">
+      <div class="mh"><b>Этап: Pre-Admission</b><span>В работе — клик по этапу раскрывает его документы</span></div>
+      <div class="mini-row"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>Мотивационное эссе <small>v2 · на проверке у ментора</small></div>
+      <div class="mini-row"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>CV / резюме <small>не загружено</small></div>
+    </div>
+    <p class="lead" style="margin-top:22px">Roadmap привязан к <b style="color:var(--yellow)">стране + степени + году</b>. Админ собирает шаблоны («Китай · Бакалавриат») и назначает их студентам в один клик.</p>
+  </section>
+
+  <!-- 5. ЗАДАЧИ -->
+  <section class="slide">
+    <div class="eyebrow">Ядро продукта</div>
+    <h2>Задачи и подзадачи — <span class="y">scrum по этапам</span></h2>
+    <div class="rrow"><div class="tick done"></div><div><b>Шорт-лист вузов</b><small>Этап: Pre-Admission · подтверждён ментором</small></div><span class="pill done">Готово</span></div>
+    <div class="rrow"><div class="tick"></div><div><b>Мотивационное эссе</b><small>Подзадачи: черновик ✓ · правки ментора ✓ · усилить вступление · вычитка</small></div><span class="pill req">Обязательно</span></div>
+    <div class="rrow"><div class="tick"></div><div><b>CV / резюме</b><small>Этап: Pre-Admission · дедлайн через 8 дней</small></div><span class="pill rec">Рекомендуется</span></div>
+    <ul class="big" style="margin-top:22px">
+      <li><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>У каждой задачи: ответственный, дедлайн, приоритет (<b>Обязательно / Рекомендуется / По желанию</b>), статус, чек-лист подзадач.</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>Два контура, как вы просили: <b>задачи студентов</b> и <b>задачи МЗК</b> — раздельно.</li>
+    </ul>
+  </section>
+
+  <!-- 6. ВЛОЖЕНИЯ -->
+  <section class="slide">
+    <div class="eyebrow">Ядро продукта</div>
+    <h2>Вложения: документы <span class="y">и доступы к вузам</span></h2>
+    <div class="grid2" style="max-width:1000px">
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></div>
+        <b>Файлы и ссылки</b>
+        <p>Эссе, паспорт, транскрипты, мотивационные и рекомендательные письма + полезные ссылки. Всё по одному студенту — в одном месте, ментор видит и проверяет.</p>
+      </div>
+      <div class="card" style="border-color:var(--yellow-dim)">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+        <b>Учётные данные вузов</b>
+        <p>Логин/пароль от портала вуза, чтобы <b style="color:var(--yellow)">ментор подавал документы за студента</b>. Пароли зашифрованы в базе, доступ — только студент и его назначенный ментор.</p>
+      </div>
+    </div>
+    <div class="note" style="margin-top:20px">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      <div><b>Безопасность.</b> Данные не хранятся в открытом виде — шифрование на уровне базы данных; показ пароля — только по явному действию. Юридическую сторону (согласие студента) предлагаем зафиксировать вместе — вынесли в открытые вопросы.</div>
+    </div>
+  </section>
+
+  <!-- 7. ЧАТЫ -->
+  <section class="slide">
+    <div class="eyebrow">Ядро продукта · «идеально и мгновенно»</div>
+    <h2>Чаты — мгновенные, <span class="y">с привязкой к Telegram</span></h2>
+    <div class="bubbles">
+      <div class="bub them">Посмотрела твой черновик эссе — второй абзац сильный, усилим вступление 👀</div>
+      <div class="bub me">Поняла! Перепишу вечером и загружу во «Вложения»</div>
+      <div class="bub them">Отлично, дедлайн 10.02 — успеваем. Загрузишь — сразу гляну.</div>
+    </div>
+    <div class="chips" style="margin-top:24px">
+      <span class="tg-tag"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z"/></svg>привязан к Telegram</span>
+      <span class="chip">1-на-1: студент ↔ ментор ↔ админ</span>
+      <span class="chip">группы: «Китай 2026»</span>
+      <span class="chip">мгновенная доставка</span>
+    </div>
+    <p class="lead">Сообщения доставляются мгновенно внутри платформы и дублируются в Telegram-бота — менторы и студенты получают их там, где уже сидят. Глубину интеграции (уведомления или полная переписка) обсудим сегодня.</p>
+  </section>
+
+  <!-- 8. КОММЕНТАРИИ -->
+  <section class="slide">
+    <div class="eyebrow">Обратная связь</div>
+    <h2>Как мы учли <span class="y">ваши комментарии</span></h2>
+    <table class="map">
+      <tr><th>Ваш комментарий</th><th></th><th>Как реализовано</th></tr>
+      <tr><td>«Стиль под компанию»</td><td class="arr">→</td><td>Гамма, типографика и компоненты — <b>из вашего брендового дека</b></td></tr>
+      <tr><td>«Таймлайн визуальный, с цветом начала и конца, кликабельный»</td><td class="arr">→</td><td>Горизонтальный таймлайн этапов; <b>клик раскрывает результат и документы этапа</b></td></tr>
+      <tr><td>«Скрам-задачи: МЗК и студентов»</td><td class="arr">→</td><td>Задачи группируются по этапам, <b>два раздельных контура</b> с приоритетами и дедлайнами</td></tr>
+      <tr><td>«Флаги / фото стран»</td><td class="arr">→</td><td>Флаги стран — <b>фоном карточек roadmap</b>, как в ваших презентациях</td></tr>
+      <tr><td>«Страница со списком университетов»</td><td class="arr">→</td><td>Каталог вузов по странам с фильтрами — <b>в плане, фаза расширения</b></td></tr>
+      <tr><td>«Чаты в Telegram»</td><td class="arr">→</td><td>Мгновенные чаты + <b>дублирование в Telegram-бота</b> (глубину обсудим)</td></tr>
+      <tr><td>«Транскрибатор встреч»</td><td class="arr">→</td><td>В MVP — поле для ссылки на запись/транскрипт; <b>авто-транскрибация — отдельной фазой</b></td></tr>
+    </table>
+  </section>
+
+  <!-- 9. ДИЗАЙН -->
+  <section class="slide">
+    <div class="eyebrow">Фирменный стиль</div>
+    <h2>Дизайн — строго <span class="y">по вашему деку</span></h2>
+    <div class="swatches">
+      <div class="sw"><i style="background:#0A0A0A;border-bottom:1px solid var(--line)"></i><span>#0A0A0A фон</span></div>
+      <div class="sw"><i style="background:#141414"></i><span>#141414 панели</span></div>
+      <div class="sw"><i style="background:#FFD400"></i><span>#FFD400 акцент</span></div>
+      <div class="sw"><i style="background:#F5F5F3"></i><span>#F5F5F3 текст</span></div>
+    </div>
+    <ul class="big">
+      <li><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg><span style="font-family:var(--display);font-weight:900">Archivo</span>&nbsp;— крупные жирные заголовки, <span style="font-weight:600">Manrope</span> — текст: как в деке.</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>Жёлтые чипы и пиллы, тонкие разделители, скругления 16px.</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>Флаги стран — полупрозрачным фоном карточек roadmap:</li>
+    </ul>
+    <div class="flags">
+      <div class="flag" style="background-image:url('https://flagcdn.com/w160/cn.png')"></div>
+      <div class="flag" style="background-image:url('https://flagcdn.com/w160/de.png')"></div>
+      <div class="flag" style="background-image:url('https://flagcdn.com/w160/kr.png')"></div>
+      <div class="flag" style="background-image:url('https://flagcdn.com/w160/us.png')"></div>
+      <div class="flag" style="background-image:url('https://flagcdn.com/w160/gb.png')"></div>
+    </div>
+  </section>
+
+  <!-- 10. ТЕХНОЛОГИИ -->
+  <section class="slide">
+    <div class="eyebrow">Под капотом — коротко</div>
+    <h2>Технологии <span class="y">и деплой</span></h2>
+    <div class="grid4">
+      <div class="card"><span class="tag">Интерфейс</span><b>Vue 3</b><p>Быстрый отзывчивый интерфейс: живые списки задач и чатов без перезагрузок страниц.</p></div>
+      <div class="card"><span class="tag">Сервер</span><b>Go</b><p>Силён именно в реальном времени — мгновенные чаты и уведомления, экономно держит нагрузку.</p></div>
+      <div class="card"><span class="tag">Данные</span><b>PostgreSQL</b><p>Надёжная база: связи «студент → roadmap → задачи → вузы» + встроенное шифрование для учётных данных.</p></div>
+      <div class="card"><span class="tag">Инфраструктура</span><b>AWS</b><p>Ваш аккаунт и домен уже есть. Файлы — в S3, приложение — в контейнерах, запускается одной командой.</p></div>
+    </div>
+    <p class="lead" style="margin-top:24px">Никакой привязки к no-code платформе: код полностью ваш, данные под вашим контролем, стоимость не растёт с каждым пользователем.</p>
+  </section>
+
+  <!-- 11. ФАЗЫ -->
+  <section class="slide">
+    <div class="eyebrow">Дорожная карта работ</div>
+    <h2>План <span class="y">по фазам</span></h2>
+    <div class="phases">
+      <div class="phase now">
+        <span class="st">готово</span>
+        <div class="n"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>ФАЗА 0</div>
+        <b>Дизайн-прототип</b>
+        <p>Чёрно-жёлтый кликабельный прототип: студент, ментор, админ. Показываем сегодня.</p>
+      </div>
+      <div class="phase">
+        <div class="n">ФАЗА 1</div>
+        <b>Ядро</b>
+        <p>Вход и роли · roadmap с визуальным таймлайном · задачи и подзадачи · вложения с шифрованием учётных данных.</p>
+      </div>
+      <div class="phase">
+        <div class="n">ФАЗА 2</div>
+        <b>Коммуникация</b>
+        <p>Мгновенные чаты и группы · Telegram-бот · встречи и календарь · уведомления.</p>
+      </div>
+      <div class="phase">
+        <div class="n">ФАЗА 3</div>
+        <b>Расширение</b>
+        <p>Каталог университетов · дашборды по ролям · транскрибатор встреч · роль «Родитель» (обсудим).</p>
+      </div>
+    </div>
+    <p class="lead" style="margin-top:24px">Ядро выходит первым — то, что вы назвали обязательным, появляется у команды раньше всего.</p>
+  </section>
+
+  <!-- 12. ОТКРЫТЫЕ ВОПРОСЫ -->
+  <section class="slide">
+    <div class="eyebrow">Нужны ваши решения</div>
+    <h2>Открытые вопросы <span class="y">к вам</span></h2>
+    <ol class="qs">
+      <li><span><b>Учётные данные вузов</b> — фиксируем согласие студента и правила доступа: как оформим юридически?</span></li>
+      <li><span><b>Telegram</b> — только уведомления или полная двусторонняя переписка через бота?</span></li>
+      <li><span><b>Транскрибатор встреч</b> — откуда записи (Zoom / Meet) и какие языки: русский, казахский, английский?</span></li>
+      <li><span><b>Роль «Родитель»</b> — просмотр прогресса ребёнка: нужна в первой версии?</span></li>
+      <li><span><b>Миграция из Bubble</b> — переносим текущих пользователей и роадмапы или стартуем с чистого листа?</span></li>
+      <li><span><b>Каталог вузов</b> — переиспользуем контент с лендинга (19 стран) или наполняем заново?</span></li>
+    </ol>
+    <div class="note" style="margin-top:20px">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
+      <div><b>Честно про данные.</b> Прямой доступ к Bubble API был закрыт сетевой политикой — схему мы реконструировали по скриншотам. Перед стартом разработки один раз сверим поля по реальному API с вашим токеном.</div>
+    </div>
+  </section>
+
+  <!-- 13. ЧТО ДАЛЬШЕ -->
+  <section class="slide">
+    <div class="eyebrow">Следующие шаги</div>
+    <h2>Что <span class="y">дальше</span></h2>
+    <div class="grid3" style="max-width:1000px">
+      <div class="card"><span class="tag">Шаг 1</span><b>Фиксируем ответы</b><p>Сегодня проходим по открытым вопросам и фиксируем решения — они определяют объём Фазы 1.</p></div>
+      <div class="card"><span class="tag">Шаг 2</span><b>Сверяем данные</b><p>Получаем токен Bubble, сверяем реконструированную схему с реальной — один короткий прогон.</p></div>
+      <div class="card"><span class="tag">Шаг 3</span><b>Стартуем Фазу 1</b><p>Ядро платформы: roadmap, задачи, вложения — первым релизом, дальше чаты и Telegram.</p></div>
+    </div>
+    <div class="cta-row">
+      <span class="cta">Обсудим? <svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <span class="cta ghost">Ваши вопросы — прямо сейчас</span>
+    </div>
+    <div class="bignum">→</div>
+  </section>
+
+</div>
+
+<div class="hud-bot">
+  <div class="counter"><b id="cur">1</b> / <span id="total">13</span></div>
+  <span class="hint">листайте стрелками ← → или кнопками</span>
+  <div class="navs">
+    <button class="nav-btn" id="prev" aria-label="Предыдущий слайд"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M11 18l-6-6 6-6"/></svg></button>
+    <button class="nav-btn" id="next" aria-label="Следующий слайд"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+  </div>
+</div>
+
+<script>
+const slides = Array.from(document.querySelectorAll('.slide'));
+const bar = document.getElementById('bar');
+const cur = document.getElementById('cur');
+document.getElementById('total').textContent = slides.length;
+let i = 0;
+
+function show(n){
+  n = Math.max(0, Math.min(slides.length - 1, n));
+  slides.forEach((s, k) => {
+    s.classList.toggle('on', k === n);
+    s.classList.toggle('prev', k < n);
+  });
+  i = n;
+  cur.textContent = n + 1;
+  bar.style.width = ((n + 1) / slides.length * 100) + '%';
+}
+
+document.getElementById('next').onclick = () => show(i + 1);
+document.getElementById('prev').onclick = () => show(i - 1);
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); show(i + 1); }
+  if (e.key === 'ArrowLeft'  || e.key === 'PageUp') { e.preventDefault(); show(i - 1); }
+  if (e.key === 'Home') show(0);
+  if (e.key === 'End') show(slides.length - 1);
+});
+
+// свайпы для планшета/телефона
+let x0 = null;
+document.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, {passive:true});
+document.addEventListener('touchend', (e) => {
+  if (x0 === null) return;
+  const dx = e.changedTouches[0].clientX - x0;
+  if (Math.abs(dx) > 60) show(i + (dx < 0 ? 1 : -1));
+  x0 = null;
+}, {passive:true});
+
+show(0);
+</script>
+</body>
+</html>
