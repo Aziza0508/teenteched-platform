@@ -15,7 +15,8 @@ backend/tmp/
 # Uploads (dev local storage)
 backend/data/uploads/
 
-# OS / editor
+# OS / editor / локальные служебные файлы
+.claude/
 .DS_Store
 .idea/
 .vscode/
