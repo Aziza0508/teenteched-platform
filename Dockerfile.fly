@@ -1,0 +1,34 @@
+# Единый образ для Fly.io: Go-бэкенд отдаёт API, WebSocket и собранный SPA.
+# Этап 1 — сборка фронтенда (Vite → dist/)
+FROM node:20-alpine AS frontend
+WORKDIR /fe
+COPY frontend/package.json frontend/package-lock.json* ./
+RUN npm install
+COPY frontend/ ./
+RUN npm run build
+
+# Этап 2 — сборка Go-бэкенда (статический бинарь)
+FROM golang:1.25-alpine AS backend
+WORKDIR /src
+COPY backend/go.mod backend/go.sum ./
+RUN go mod download
+COPY backend/ ./
+RUN CGO_ENABLED=0 go build -o /out/server ./cmd/server
+
+# Этап 3 — финальный образ
+FROM alpine:3.20
+RUN apk add --no-cache tzdata ca-certificates su-exec \
+ && adduser -D -u 10001 app \
+ && mkdir -p /data/uploads /app/static \
+ && chown -R app /app
+WORKDIR /app
+COPY --from=backend /out/server /app/server
+COPY --from=frontend /fe/dist /app/static
+COPY entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+ENV STATIC_DIR=/app/static \
+    UPLOAD_DIR=/data/uploads \
+    PORT=8080
+EXPOSE 8080
+# Стартуем root'ом: entrypoint чинит владельца тома и роняет привилегии до app.
+ENTRYPOINT ["/entrypoint.sh"]

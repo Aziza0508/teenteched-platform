@@ -10,7 +10,8 @@ type Config struct {
 	JWTSecret   string
 	CredSecret  string // ключ pgp_sym_encrypt для учётных данных вузов
 	UploadDir   string
-	Seed        bool // засеять демо-данные при пустой БД
+	StaticDir   string // каталог собранного фронтенда (single-app деплой); пусто — статику не отдаём
+	Seed        bool   // засеять демо-данные при пустой БД
 }
 
 func get(key, def string) string {
@@ -28,6 +29,7 @@ func Load() Config {
 		JWTSecret:   get("JWT_SECRET", "dev-jwt-secret-change-me"),
 		CredSecret:  get("CRED_SECRET", "dev-cred-secret-change-me"),
 		UploadDir:   get("UPLOAD_DIR", "./data/uploads"),
+		StaticDir:   get("STATIC_DIR", ""),
 		Seed:        get("SEED", "true") == "true",
 	}
 }

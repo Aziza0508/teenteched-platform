@@ -1,0 +1,11 @@
+# Не тащим в build-контекст локальные артефакты
+**/node_modules
+**/dist
+frontend/.vite
+backend/bin
+backend/tmp
+backend/data
+.git
+.claude
+*.log
+.DS_Store

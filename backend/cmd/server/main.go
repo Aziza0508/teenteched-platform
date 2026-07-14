@@ -3,6 +3,10 @@ package main
 import (
 	"context"
 	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
 
 	"teenteched/backend/internal/app"
 	"teenteched/backend/internal/config"
@@ -136,8 +140,37 @@ func main() {
 	// --- realtime ---
 	e.GET("/ws", h.ServeWS, authMW)
 
+	// --- статика фронтенда (single-app деплой) ---
+	// Отдаём собранный SPA с того же origin: конкретные /api/* и /ws матчятся
+	// раньше catch-all, поэтому маршруты API не перехватываются.
+	if cfg.StaticDir != "" {
+		e.GET("/*", spaHandler(cfg.StaticDir))
+		log.Printf("статика фронтенда: %s", cfg.StaticDir)
+	}
+
 	log.Printf("TeenTechEd backend на :%s", cfg.Port)
 	if err := e.Start(":" + cfg.Port); err != nil {
 		log.Fatal(err)
+	}
+}
+
+// spaHandler отдаёт собранный фронтенд: существующий файл — как есть,
+// иначе index.html (маршрутизация на стороне Vue Router). Неизвестные
+// /api и /ws пути возвращают JSON-404, а не HTML SPA.
+func spaHandler(root string) echo.HandlerFunc {
+	index := filepath.Join(root, "index.html")
+	return func(c echo.Context) error {
+		p := c.Request().URL.Path
+		if strings.HasPrefix(p, "/api") || strings.HasPrefix(p, "/ws") {
+			return echo.NewHTTPError(http.StatusNotFound, "не найдено")
+		}
+		full := filepath.Join(root, filepath.Clean("/"+p))
+		if !strings.HasPrefix(full, filepath.Clean(root)) {
+			return echo.NewHTTPError(http.StatusBadRequest, "недопустимый путь")
+		}
+		if fi, err := os.Stat(full); err == nil && !fi.IsDir() {
+			return c.File(full)
+		}
+		return c.File(index)
 	}
 }

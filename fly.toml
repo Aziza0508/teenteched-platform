@@ -1,0 +1,38 @@
+# Fly.io — единое приложение TeenTechEd (Go отдаёт API + WebSocket + собранный SPA).
+# Демо-стенд для клиента: одна всегда-тёплая машина, Postgres приаттачен отдельно.
+app = "teenteched-demo"
+primary_region = "fra"
+
+[build]
+  dockerfile = "Dockerfile.fly"
+
+[env]
+  PORT = "8080"
+  STATIC_DIR = "/app/static"
+  UPLOAD_DIR = "/data/uploads"
+  # Демо-данные засеваются один раз при пустой БД (3 демо-аккаунта, roadmap, чаты).
+  SEED = "true"
+  # REDIS_ADDR не задан — WebSocket-hub работает внутрипроцессно (одна машина).
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Одна всегда-запущенная машина: стабильные WebSocket-соединения без Redis,
+  # без холодных стартов на демо. auto_start подхватит, если машина всё же встанет.
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 200
+    hard_limit = 250
+
+# Загрузки студентов (файлы вложений) — на постоянном томе.
+[mounts]
+  source = "teenteched_data"
+  destination = "/data"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

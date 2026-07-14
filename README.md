@@ -21,6 +21,19 @@ docker compose up -d --build
 
 Остановить: `docker compose down` (с очисткой данных: `docker compose down -v`).
 
+## Демо на Fly.io
+
+Живой демо-стенд: **https://teenteched-demo.fly.dev** (аккаунты — те же, что ниже).
+
+Единое приложение: Go-бэкенд отдаёт API, WebSocket и собранный SPA с одного origin
+(конфиг — [`Dockerfile.fly`](Dockerfile.fly) + [`fly.toml`](fly.toml)). База —
+управляемый отдельно Postgres, файлы вложений — на постоянном томе, Redis не нужен
+(WebSocket-hub работает внутрипроцессно на одной машине). Передеплой:
+
+```bash
+fly deploy --local-only --app teenteched-demo
+```
+
 ## Демо-аккаунты
 
 | Роль | Email | Пароль |
